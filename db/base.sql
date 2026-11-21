@@ -11,8 +11,6 @@ CREATE TABLE m_logs(
   ad text
 );
 
-
-
 create table mk_logs(
   id integer primary key AUTOINCREMENT,
   cantidad integer DEFAULT 0 CHECK (cantidad >= 0),
@@ -47,7 +45,6 @@ create table m_inputs(
   probado integer,
   oc integer,
   ad text,
-  nuevo integer,
 
   CONSTRAINT fk_m_inputs_m_logs
     FOREIGN KEY (idm)
@@ -74,7 +71,6 @@ create table mk_inputs(
   estado text,
   probado integer,
   oc text,
-  nuevo integer,
   CONSTRAINT fk_mk_inputs_mk_logs
   FOREIGN KEY (idmk)
   REFERENCES mk_logs(id)
@@ -100,7 +96,6 @@ create table he_inputs(
   estado text,
   probado integer,
   ad text,
-  nuevo integer,
   CONSTRAINT fk_he_inputs_he_logs
   FOREIGN KEY (idhe)
   REFERENCES he_logs(id)
@@ -121,7 +116,7 @@ create table registro_entradas(
   tipo text CHECK ( tipo in ('material', 'herramienta', 'maquinaria','otro')),
   tipo_id integer,
   nuevo integer NOT NULL,
-  fecha text
+  fecha text NOT NULL DEFAULT (datetime('now'))
 );
 
 
@@ -134,7 +129,7 @@ create table m_outputs(
   fecha text NOT NULL DEFAULT(datetime('now')),
   destino text,
   recibe text,
-  aurotiza text,
+  autoriza text,
   CONSTRAINT fk_m_ouputs_m_logs
   FOREIGN KEY (idm)
   REFERENCES m_logs(id)
@@ -150,6 +145,11 @@ BEGIN
   UPDATE m_logs
   set cantidad = (cantidad - new.cantidad)
     WHERE new.idm = m_logs.id;
+
+    INSERT INTO registro_salidas (
+      tipo,
+      tipo_id
+    ) VALUES ( 'material', new.idm);
 END;
 -- TRIGGER FOR M LOGS WHEN LOGS INPUTS
 CREATE TRIGGER trg_m_inputs
@@ -158,6 +158,12 @@ BEGIN
   UPDATE m_logs
     set cantidad = ( cantidad + new.cantidad )
     WHERE new.idm = m_logs.id;
+  
+    INSERT INTO registro_entradas (
+      tipo,
+      tipo_id,
+      nuevo
+    ) VALUES ( 'material', new.idm, 0);
 END;
 --
 
@@ -171,7 +177,7 @@ create table mk_outputs(
   fecha text DEFAULT(datetime('now')),
   destino text,
   recibe text,
-  aurotiza text,
+  autoriza text,
   CONSTRAINT fk_mk_ouputs_mk_logs
   FOREIGN KEY (idmk)
   REFERENCES mk_logs(id)
@@ -187,6 +193,10 @@ BEGIN
   UPDATE mk_logs
   set cantidad = ( cantidad - new.cantidad )
     WHERE new.idmk = mk_logs.id;
+  INSERT INTO registro_salidas(
+     tipo,tipo_id
+   ) VALUES ( 'maquinaria', new.idmk );
+  
 END;
 -- TRIGGER FOR MK  LOGS WHEN LOGS INPUTS
 CREATE TRIGGER trg_mk_inputs
@@ -195,6 +205,12 @@ BEGIN
   UPDATE mk_logs
     set cantidad = ( cantidad + new.cantidad )
     WHERE new.idmk = mk_logs.id;
+  
+  INSERT INTO registro_entradas (
+    tipo,
+    tipo_id,
+    nuevo
+  ) VALUES ( 'maquinaria', new.idmk, 0 );
 END;
 -- 
 
@@ -208,7 +224,7 @@ id integer primary key AUTOINCREMENT,
   fecha text DEFAULT(datetime('now')),
   destino text,
   recibe text,
-  aurotiza text,
+  autoriza text,
   CONSTRAINT fk_he_ouputs_he_logs
   FOREIGN KEY (idhe)
   REFERENCES m_logs(id)
@@ -222,6 +238,9 @@ BEGIN
   UPDATE he_logs
   set cantidad = ( cantidad - new.cantidad )
     WHERE new.idhe = he_logs.id;
+  INSERT INTO registro_salidas (
+    tipo,tipo_id
+  ) VALUES ( 'herramienta',new.idhe);
 END;
 -- TRIGGER FOR MK  LOGS WHEN LOGS INPUTS
 CREATE TRIGGER trg_he_inputs
@@ -230,15 +249,18 @@ BEGIN
   UPDATE he_logs
     set cantidad = ( cantidad + new.cantidad )
     WHERE new.idhe = he_logs.id;
-END;
+
+  INSERT INTO registro_entradas (
+  tipo,tipo_id,nuevo) 
+  VALUES ('herramienta', new.idhe, 0);
+  END;
 --
 
 create table registro_salidas(
   id integer primary key AUTOINCREMENT,
   tipo text CHECK ( tipo in ('material', 'herramienta', 'maquinaria','otro')),
-  fecha text,
-  oc text,
-  ad text
+  tipo_id integer,
+  fecha text NOT NULL DEFAULT(datetime('now'))
 );
 
 
