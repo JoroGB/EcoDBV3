@@ -1,266 +1,90 @@
 PRAGMA foreign_keys = ON;
-CREATE TABLE m_logs(
-  id integer primary key AUTOINCREMENT,
-  cantidad integer DEFAULT 0 CHECK (cantidad >= 0),
-  unidad text,
-  desc text NOT NULL,
-  codigo text,
-  ubc text,
-  estado text,
-  oc text,
-  ad text
+
+
+
+CREATE TABLE inventario(
+id integer PRIMARY KEY AUTOINCREMENT,
+tipo text CHECK ( tipo in ('material', 'herramienta', 'maquinaria','otro')),
+dec text NOT NULL,
+cantidad integer DEFAULT 0 CHECK (cantidad >= 0),
+codigo text,
+ubc text NOT NULL,
+oc text,
+ad text
 );
 
-create table mk_logs(
-  id integer primary key AUTOINCREMENT,
-  cantidad integer DEFAULT 0 CHECK (cantidad >= 0),
-  desc text NOT NULL,
-  codigo text,
-  ubc text,
-  estado text,
-  probado text,
-  oc text,
-  ad text
-);
-
-
-create table he_logs(
-  id integer primary key AUTOINCREMENT,
-  cantidad integer DEFAULT 0 CHECK (cantidad >= 0),
-  desc text NOT NULL,
-  codigo text,
-  ubc text,
-  estado text,
-  probado text,
-  oc text,
-  ad text
-);
-
-create table m_inputs(
-  id integer primary key AUTOINCREMENT,
-  idm integer NOT NULL,
-  cantidad integer ,
-  fecha text NOT NULL DEFAULT(datetime('now')),
-  estado text,
-  probado integer,
-  oc integer,
-  ad text,
-
-  CONSTRAINT fk_m_inputs_m_logs
-    FOREIGN KEY (idm)
-    REFERENCES m_logs(id)
+CREATE TABLE movimientos(
+id integer PRIMARY KEY AUTOINCREMENT,
+idi integer NOT NULL, 
+tipo text CHECK ( tipo in ('entrada', 'salida')),
+cantidad integer NOT NULL,
+autoriza text NOT NULL,
+entrega text NOT NULL,
+recibe text NOT NULL,
+destino text NOT NULL,
+fecha text NOT NULL DEFAULT(datetime('now')),
+  CONSTRAINT inventory_mvnt
+    FOREIGN KEY (idi)
+    REFERENCES inventario(id)
     ON DELETE RESTRICT
     ON UPDATE CASCADE
 );
 
--- for new values in m_logs values
-CREATE TRIGGER trg_new_logs_m_table
-AFTER INSERT ON m_logs
-BEGIN
-INSERT INTO registro_entradas (tipo, tipo_id, nuevo)
-VALUES ('material', new.id, 1);
-END;
---
-
-
-create table mk_inputs(
-  id integer primary key AUTOINCREMENT,
-  idmk integer NOT NULL,
-  cantidad integer,
-  fecha text,
-  estado text,
-  probado integer,
-  oc text,
-  CONSTRAINT fk_mk_inputs_mk_logs
-  FOREIGN KEY (idmk)
-  REFERENCES mk_logs(id)
-  ON DELETE RESTRICT
-  ON UPDATE CASCADE
+CREATE TABLE material(
+  idi integer PRIMARY KEY
+    REFERENCES inventario(id) ON DELETE CASCADE,
+  und text NOT NULL
 );
 
--- for new values in m_logs values
-CREATE TRIGGER trg_new_logs_mk_table
-AFTER INSERT ON mk_logs
-BEGIN
-INSERT INTO registro_entradas (tipo, tipo_id, nuevo)
-VALUES ('maquinaria', new.id, 1);
-END;
---
-
-create table he_inputs(
-  id integer primary key AUTOINCREMENT,
-  idhe integer NOT NULL,
-  cantidad integer,
-  oc text,
-  fecha text,
-  estado text,
-  probado integer,
-  ad text,
-  CONSTRAINT fk_he_inputs_he_logs
-  FOREIGN KEY (idhe)
-  REFERENCES he_logs(id)
-  ON DELETE RESTRICT
-  ON UPDATE CASCADE
-);
--- for new values in m_logs values
-CREATE TRIGGER trg_new_logs_he_table
-AFTER INSERT ON he_logs
-BEGIN
-INSERT INTO registro_entradas (tipo, tipo_id, nuevo)
-VALUES ('herramienta', new.id, 1);
-END;
---
-
-create table registro_entradas(
-  id integer primary key AUTOINCREMENT,
-  tipo text CHECK ( tipo in ('material', 'herramienta', 'maquinaria','otro')),
-  tipo_id integer,
-  nuevo integer NOT NULL,
-  fecha text NOT NULL DEFAULT (datetime('now'))
+CREATE TABLE herramienta(
+  idi integer PRIMARY KEY
+    REFERENCES inventario(id) ON DELETE CASCADE,
+  estado text NOT NULL,
+  probado text NOT NULL
 );
 
+CREATE VIEW vista_general_inventario as 
+SELECT i.id AS id, i.tipo AS tipo, i.dec AS dec, i.cantidad AS cantidad, i.codigo AS codigo,
+  i.ubc AS ubc, i.oc AS oc, i.ad AS ad, m.und AS und, h.estado AS estado, h.probado AS probado
+from inventario i 
+LEFT JOIN material m ON m.idi = i.id
+LEFT JOIN herramienta h ON h.idi = i.id;
 
-create table m_outputs(
-  id integer primary key AUTOINCREMENT,
-  idm integer NOT NULL,
-  cantidad integer NOT NULL,
-  oc text,
-  ad text,
-  fecha text NOT NULL DEFAULT(datetime('now')),
-  destino text,
-  recibe text,
-  autoriza text,
-  CONSTRAINT fk_m_ouputs_m_logs
-  FOREIGN KEY (idm)
-  REFERENCES m_logs(id)
-  ON DELETE RESTRICT
-  ON UPDATE CASCADE
-    
-);
-
--- TRIGGER FOR M LOGS WHEN LOGS OUPUTS
-CREATE TRIGGER trg_m_outputs
-AFTER INSERT ON m_outputs
+CREATE TRIGGER vw_tr_insert
+INSTEAD OF INSERT ON vista_general_inventario
 BEGIN
-  UPDATE m_logs
-  set cantidad = (cantidad - new.cantidad)
-    WHERE new.idm = m_logs.id;
-
-    INSERT INTO registro_salidas (
-      tipo,
-      tipo_id
-    ) VALUES ( 'material', new.idm);
-END;
--- TRIGGER FOR M LOGS WHEN LOGS INPUTS
-CREATE TRIGGER trg_m_inputs
-AFTER INSERT ON m_inputs
-BEGIN
-  UPDATE m_logs
-    set cantidad = ( cantidad + new.cantidad )
-    WHERE new.idm = m_logs.id;
-  
-    INSERT INTO registro_entradas (
-      tipo,
-      tipo_id,
-      nuevo
-    ) VALUES ( 'material', new.idm, 0);
-END;
---
-
-create table mk_outputs(
-  id integer primary key AUTOINCREMENT,
-  idmk integer NOT NULL,
-  cantidad integer NOT NULL,
-  estado text,
-  oc text,
-  ad text,
-  fecha text DEFAULT(datetime('now')),
-  destino text,
-  recibe text,
-  autoriza text,
-  CONSTRAINT fk_mk_ouputs_mk_logs
-  FOREIGN KEY (idmk)
-  REFERENCES mk_logs(id)
-  ON DELETE RESTRICT
-  ON UPDATE CASCADE
- 
-);
-
--- TRIGGER FOR MK LOGS WHEN LOGS OUPUTS
-CREATE TRIGGER trg_mk_outputs
-AFTER INSERT ON mk_outputs
-BEGIN
-  UPDATE mk_logs
-  set cantidad = ( cantidad - new.cantidad )
-    WHERE new.idmk = mk_logs.id;
-  INSERT INTO registro_salidas(
-     tipo,tipo_id
-   ) VALUES ( 'maquinaria', new.idmk );
-  
-END;
--- TRIGGER FOR MK  LOGS WHEN LOGS INPUTS
-CREATE TRIGGER trg_mk_inputs
-AFTER INSERT ON mk_inputs
-BEGIN
-  UPDATE mk_logs
-    set cantidad = ( cantidad + new.cantidad )
-    WHERE new.idmk = mk_logs.id;
-  
-  INSERT INTO registro_entradas (
-    tipo,
-    tipo_id,
-    nuevo
-  ) VALUES ( 'maquinaria', new.idmk, 0 );
-END;
--- 
-
-create table he_outputs(
-id integer primary key AUTOINCREMENT,
-  idhe integer NOT NULL,
-  cantidad integer NOT NULL,
-  estado text,
-  oc text,
-  ad text,
-  fecha text DEFAULT(datetime('now')),
-  destino text,
-  recibe text,
-  autoriza text,
-  CONSTRAINT fk_he_ouputs_he_logs
-  FOREIGN KEY (idhe)
-  REFERENCES m_logs(id)
-  ON DELETE RESTRICT
-  ON UPDATE CASCADE
-);
--- TRIGGER FOR HE LOGS WHEN LOGS OUPUTS
-CREATE TRIGGER trg_he_outputs
-AFTER INSERT ON he_outputs
-BEGIN
-  UPDATE he_logs
-  set cantidad = ( cantidad - new.cantidad )
-    WHERE new.idhe = he_logs.id;
-  INSERT INTO registro_salidas (
-    tipo,tipo_id
-  ) VALUES ( 'herramienta',new.idhe);
-END;
--- TRIGGER FOR MK  LOGS WHEN LOGS INPUTS
-CREATE TRIGGER trg_he_inputs
-AFTER INSERT ON he_inputs
-BEGIN
-  UPDATE he_logs
-    set cantidad = ( cantidad + new.cantidad )
-    WHERE new.idhe = he_logs.id;
-
-  INSERT INTO registro_entradas (
-  tipo,tipo_id,nuevo) 
-  VALUES ('herramienta', new.idhe, 0);
+  SELECT CASE
+    WHEN new.tipo IS NULL OR new.tipo NOT IN ('material', 'herramienta')
+    THEN RAISE(ABORT, 'tipo no soportado por la vista')
   END;
+
+  INSERT INTO inventario (tipo, dec, cantidad, codigo, ubc, oc, ad)
+  VALUES (new.tipo, new.dec, new.cantidad, new.codigo, new.ubc, new.oc, new.ad);
+
+  INSERT INTO material (idi, und)
+  SELECT last_insert_rowid(), new.und;
+
+  INSERT INTO herramienta (idi, estado, probado)
+  SELECT last_insert_rowid(), new.estado, new.probado;
+END;
+
+
+
+-- for values in inventario outputs
+CREATE TRIGGER trg_mvnt_output
+AFTER INSERT ON movimientos
+BEGIN
+  UPDATE inventario
+  set cantidad = (cantidad - new.cantidad)
+    WHERE new.idi = inventario.id AND new.tipo = 'salida';
+END;
+--- for values in inventario inputs
+CREATE TRIGGER trg_mvnt_input
+AFTER INSERT ON movimientos
+BEGIN
+  UPDATE inventario
+  set cantidad = (cantidad + new.cantidad)
+    WHERE new.idi = inventario.id AND new.tipo = 'entrada';
+END;
 --
-
-create table registro_salidas(
-  id integer primary key AUTOINCREMENT,
-  tipo text CHECK ( tipo in ('material', 'herramienta', 'maquinaria','otro')),
-  tipo_id integer,
-  fecha text NOT NULL DEFAULT(datetime('now'))
-);
-
 
