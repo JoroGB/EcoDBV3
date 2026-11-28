@@ -74,13 +74,21 @@ pub fn insert_and_execute(
 //     }
 //     Ok(())
 // }
+#[macro_export]
+macro_rules! params_de {
+    ($s:expr, $($campo:ident),+ $(,)?) => {
+        &[
+            $((concat!(":", stringify!($campo)), &$s.$campo as &dyn rusqlite::ToSql)),+
+        ] as &[(&str, &dyn rusqlite::ToSql)]
+    };
+}
 
 #[macro_export]
 macro_rules! create_response {
     ($name:ident{
         $($field:ident:$type:ty),*$(,)?
     }) => {
-        #[derive(Debug)]
+        #[derive( Debug, serde::Deserialize)]
         pub struct $name {
         $($field:$type,)*
         }
@@ -104,20 +112,56 @@ macro_rules! create_response {
             )
 
             }
-        }
 
+            pub fn open_file(
+                path: &str,
+                delimiter: char,
+                header:bool,
+            ) -> Result<Vec<$name>, Box<dyn std::error::Error>> {
+                let delimiter_u8: u8 = {
+                    if delimiter == ' ' {
+                        b',' // Evita el panic y pone por defecto ',' como delimitador
+                    } else {
+                        delimiter as u8 // 104, entra en pánico si está vacío
+                    }
+                };
+
+                let mut list_input = vec![];
+
+                let mut rdr = csv::ReaderBuilder::new()
+                    .delimiter(delimiter_u8)
+                    .has_headers(header)
+                    .from_path(path)?;
+                for result in rdr.deserialize() {
+                    // The iterator yields Result<StringRecord, Error>
+                    let string_record = result?;
+                    list_input.push(string_record)
+                }
+
+                Ok(list_input)
+            }
+            // pub fn insert(&self, conn: &Connection) -> rusqlite::Result<usize>{
+            //     let query = "INSERT INTO vw_material(descripcion,
+            //             codigo, tipo_de_material, unidad,
+            //             cantidad, tipo_de_movimiento,entrega, oc, recibe_de, ubicacion, ad)
+            //             Values (:descripcion, :codigo, :tipo_de_material, :unidad,:cantidad,:tipo_de_movimiento,
+            //             :entrega, :oc, :recibe_de,:ubicacion, :ad)";
+            //     conn.execute(query, params_de!(self,$(field),*))
+            //     }
+            //
+            // }
+            //
+        }
         impl std::fmt::Display for $name {
             fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
                 let mut row = Vec::new();
                 $(row.push(format!("{}",self.$field));)*
                 write!(f, "{}", row.join("\t"))
-    }
-
         }
 
 
 
-
+    }
     }
 
 

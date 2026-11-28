@@ -22,6 +22,16 @@ fecha text NOT NULL DEFAULT(datetime('now')),
 
 
 
+CREATE TABLE stock(
+id_inventario PRIMARY KEY,
+cantidad NOT NULL ,
+constraint inventario_stock
+  foreign key (id_inventario)
+  references inventario(id)
+  on delete cascade
+  on update cascade
+);
+
 CREATE TABLE herramienta(
   id_inventario integer PRIMARY KEY,
   estado text CHECK (estado in ('bueno', 'malo', 'req mant', 'otro')),
@@ -80,38 +90,41 @@ CREATE VIEW vw_salida AS
 SELECT m.id_inventario as id_inventario, m.cantidad as cantidad, m.tipo as tipo_de_movimiento, 
        s.autoriza as autoriza, s.entrega as entrega, s.recibe as recibe, s.destino as destino
   from movimientos m 
- JOIN salida_ad s on s.idm = m.id;
+ JOIN salida_ad s on s.idm = m.id_inventario;
 
 CREATE VIEW vw_herramienta AS
 SELECT i.descripcion as descripcion, i.codigo as codigo, i.tipo as tipo, 
   h.estado as estado, h.probado as probado,
-  mo.cantidad as cantidad, mo.tipo as tipo_de_movimiento,
+  s.cantidad as cantidad, mo.tipo as tipo_de_movimiento,
   en.entrega as entrega, en.oc as oc, 
           en.recibe_de as recibe_de, en.ubicacion as ubicacion, en.ad as ad
 FROM inventario i 
 JOIN herramienta h on h.id_inventario = i.id
 JOIN movimientos mo on mo.id_inventario = i.id
+JOIN stock s on s.id_inventario = i.id
 JOIN entrada_ad en on en.idm = mo.id_inventario;
 
 CREATE VIEW vw_material AS
 SELECT  i.descripcion as descripcion, i.codigo as codigo, i.tipo as tipo,
         m.tipo as tipo_de_material, m.unidad as unidad, 
-        mo.cantidad as cantidad,mo.tipo as tipo_de_movimiento,
+        s.cantidad as cantidad,mo.tipo as tipo_de_movimiento,
         en.entrega as entrega, en.oc as oc, 
           en.recibe_de as recibe_de, en.ubicacion as ubicacion, en.ad as ad
 from inventario i
 JOIN material m on m.id_inventario = i.id
 JOIN movimientos mo on mo.id_inventario = i.id
+JOIN stock s on s.id_inventario = i.id
 JOIN entrada_ad en on en.idm = mo.id_inventario;
 
 
-CREATE VIEW vw_general_inventario as 
-SELECT i.id AS id,i.descripcion AS descripcion, i.codigo AS codigo, i.tipo as tipo,
+CREATE VIEW vw_inventario as 
+SELECT i.id AS id,i.descripcion AS descripcion, s.cantidad as cantidad, i.tipo as tipo,
        m.unidad AS unidad, m.tipo as tipo_de_material, 
        h.estado AS estado, h.probado AS probado
 from inventario i 
- JOIN material m ON m.id_inventario = i.id
- JOIN herramienta h ON h.id_inventario = i.id;
+  LEFT JOIN material m ON m.id_inventario = i.id
+  LEFT JOIN herramienta h ON h.id_inventario = i.id
+  LEFT JOIN stock s ON s.id_inventario = i.id;
 
 CREATE TRIGGER tr_vw_sa
   INSTEAD OF INSERT ON vw_salida
@@ -151,13 +164,31 @@ BEGIN
   VALUES(last_insert_rowid(), new.entrega, new.oc, new.recibe_de, new.ubicacion, new.ad);
 END;
 
+CREATE TRIGGER stock_entrada
+AFTER INSERT ON movimientos
+WHEN NEW.tipo = 'entrada'
+BEGIN
+  INSERT INTO stock (id_inventario, cantidad)
+  VALUES (NEW.id_inventario, NEW.cantidad)
+  ON CONFLICT(id_inventario) DO UPDATE SET cantidad = cantidad + NEW.cantidad;
+END;
+
+CREATE TRIGGER stock_salida
+AFTER INSERT ON movimientos
+WHEN NEW.tipo = 'salida'
+BEGIN
+  UPDATE stock SET cantidad = cantidad - NEW.cantidad
+  WHERE id_inventario = NEW.id_inventario;
+END;
+
+
 -- TODO: CREATE TABLE STOCK to management stock
-CREATE VIEW stock AS 
-SELECT i.id as id_inventario,
-  i.descripcion as descripcion,
-  COALESCE((SUM( CASE WHEN m.tipo = 'entrada' THEN m.cantidad ELSE 0 END) -
-  SUM (CASE WHEN m.tipo = 'salida' THEN m.cantidad ELSE 0 END)), 0) as cantidad
-  from inventario i
-  LEFT JOIN movimientos m on m.id_inventario = i.id
-  GROUP BY i.id, i.descripcion;
+-- CREATE VIEW stock AS 
+-- SELECT i.id as id_inventario,
+--   i.descripcion as descripcion,
+--   COALESCE((SUM( CASE WHEN m.tipo = 'entrada' THEN m.cantidad ELSE 0 END) -
+--   SUM (CASE WHEN m.tipo = 'salida' THEN m.cantidad ELSE 0 END)), 0) as cantidad
+--   from inventario i
+--   LEFT JOIN movimientos m on m.id_inventario = i.id
+--   GROUP BY i.id, i.descripcion;
 
