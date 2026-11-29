@@ -1,6 +1,6 @@
 #! /usr/bin/env bash
 
-file="testing.db"
+file="./testing.db"
 
 if [[ -f "$file" ]]; then
   rm "$file"
@@ -10,7 +10,7 @@ fi
 
 echo "CREANDO BASE DE DATOS"
 sqlite3 testing.db <base.sql
-echo "INSERTANDO VALORES"
-sqlite3 testing.db <./insert_testing.sql
-echo "CONSULTANDO VALORES"
-sqlite3 testing.db <./query.sql
+# echo "INSERTANDO VALORES"
+# sqlite3 testing.db <./insert_testing.sql
+# echo "CONSULTANDO VALORES"
+# sqlite3 testing.db <./query.sql
