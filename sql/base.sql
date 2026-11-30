@@ -12,7 +12,7 @@ id integer PRIMARY KEY AUTOINCREMENT,
 id_inventario integer NOT NULL, 
 cantidad integer NOT NULL,
 tipo text NOT NULL CHECK (tipo in ('entrada','salida')),
-fecha text NOT NULL DEFAULT(datetime('now')),
+fecha text NOT NULL DEFAULT(date('now')),
   constraint inventory_mvnt
     foreign key (id_inventario)
     references inventario(id)

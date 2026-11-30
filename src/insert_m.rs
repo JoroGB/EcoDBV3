@@ -1,6 +1,6 @@
 use ecodbv3::params_de;
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let con = rusqlite::Connection::open("./sql/testing.db")?;
+    let con = rusqlite::Connection::open("./sql/ecodb1.db")?;
     use ecodbv3::create_response;
     create_response!(VwMaterial {
         descripcion: String,
