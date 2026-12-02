@@ -1,10 +1,9 @@
 use std::fs;
 
 use ecodbv3::params_de;
-use rusqlite::Connection;
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let con = rusqlite::Connection::open("./sql/eco.db")?;
-    let reset_db  = true;
+    let reset_db = false;
     use ecodbv3::create_response;
     create_response!(VwMaterial {
         descripcion: String,
@@ -30,14 +29,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         oc: String,
         recibe_de: String,
         ubicacion: String,
-        fecha:String,
+        fecha: String,
         ad: String
     });
-    create_response!(OrdenC{
-        oc:String,
-        proyecto_asignado:String
+    create_response!(OrdenC {
+        oc: String,
+        proyecto_asignado: String
     });
-
 
     create_response!(VwHerramienta {
         descripcion: String,
@@ -53,18 +51,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ad: String
     });
 
-    if reset_db{
+    if reset_db {
         let _ = std::fs::remove_file("./sql/eco.db");
         std::fs::File::create("./sql/eco.db")?;
         let sql = fs::read_to_string("./sql/base.sql")?;
         con.execute_batch(&sql)?;
     }
     let rows = VwMaterial::open_file("./prueba.csv", ',', false)?;
-let query = "INSERT INTO vw_material(descripcion, 
+    let query = "INSERT INTO vw_material(descripcion, 
         codigo, tipo_de_material, unidad, 
         cantidad, tipo_de_movimiento,entrega, oc, recibe_de, ubicacion, ad, fecha)
         Values (:descripcion, :codigo, :tipo_de_material, :unidad,:cantidad,:tipo_de_movimiento,
-        :entrega, :oc, :recibe_de,:ubicacion,:ad, NULL)";
+        :entrega, :oc, :recibe_de,:ubicacion,:ad, '')";
     for n in rows {
         con.execute(
             query,
@@ -73,7 +71,7 @@ let query = "INSERT INTO vw_material(descripcion,
         )?;
     }
 
-let query = "INSERT INTO vw_material(descripcion, 
+    let query = "INSERT INTO vw_material(descripcion, 
         codigo, tipo_de_material, unidad, 
         cantidad, tipo_de_movimiento,entrega, oc, recibe_de, ubicacion, fecha, ad)
         Values (:descripcion, :codigo, :tipo_de_material, :unidad,:cantidad,:tipo_de_movimiento,
@@ -87,7 +85,7 @@ let query = "INSERT INTO vw_material(descripcion,
         )?;
     }
 
-    let ocs =OrdenC::open_file("./proyectos_oc.csv", ',', false)?;
+    let ocs = OrdenC::open_file("./proyectos_oc.csv", ',', false)?;
     let query = " UPDATE orden_de_compra SET proyecto_asignado = :proyecto_asignado
     where oc = :oc";
     for oc in ocs {

@@ -70,11 +70,17 @@ CREATE TABLE salida_ad(
 );
 
 
+CREATE TABLE lote_entrada(
+  numero_lote integer PRIMARY KEY,
+  proyecto_asignado text
+);
+
 -- detalles adicionales de una entrada
 CREATE TABLE entrada_ad(
   idm integer PRIMARY KEY,
+  numero_lote integer,
   entrega text,
-  oc integer NOT NULL,
+  oc integer,
   -- se recibe de algun proyecto, tienda, persona, etc...
   recibe_de text,
   ubicacion text NOT NULL,
@@ -89,6 +95,12 @@ CREATE TABLE entrada_ad(
   foreign key (oc)
   references orden_de_compra(oc)
   on delete restrict
+  on update cascade,
+
+  constraint fk_lote_entrada
+  foreign key (numero_lote)
+  references lote_entrada(numero_lote)
+  on delete restrict
   on update cascade
 );
 -- si se requieren crear tabla, orden de compra
@@ -96,6 +108,21 @@ CREATE TABLE orden_de_compra(
     oc integer PRIMARY KEY,
     proveedor text,
     proyecto_asignado text
+);
+CREATE TABLE salida_por_oc(
+  id integer PRIMARY KEY,
+  oc integer UNIQUE NOT NULL,
+  fecha text not null DEFAULT(date('now'))
+);
+CREATE TABLE salida_por_lote(
+  id integer PRIMARY KEY,
+  numero_lote integer UNIQUE NOT NULL,
+  fecha text not null DEFAULT(date('now')),
+  constraint fk_salida_por_lote
+  foreign key (numero_lote)
+  references lote_entrada(numero_lote)
+  on delete restrict
+  on update cascade
 );
 
 CREATE VIEW vw_salida AS
@@ -109,26 +136,26 @@ SELECT i.descripcion as descripcion, i.codigo as codigo, i.tipo as tipo,
       h.estado as estado, h.probado as probado,
       s.cantidad as cantidad,
       mo.tipo as tipo_de_movimiento, mo.fecha as fecha ,
-      en.entrega as entrega, en.oc as oc, 
+      en.entrega as entrega, en.oc as oc, en.numero_lote as numero_lote,
         en.recibe_de as recibe_de, en.ubicacion as ubicacion, en.ad as ad
 FROM inventario i 
 JOIN herramienta h on h.id_inventario = i.id
 JOIN movimientos mo on mo.id_inventario = i.id
 JOIN stock s on s.id_inventario = i.id
-JOIN entrada_ad en on en.idm = mo.id_inventario;
+JOIN entrada_ad en on en.idm = mo.id;
 
 CREATE VIEW vw_material AS
 SELECT  i.descripcion as descripcion, i.codigo as codigo, i.tipo as tipo,
         m.tipo as tipo_de_material, m.unidad as unidad, 
         s.cantidad as cantidad,
         mo.tipo as tipo_de_movimiento, mo.fecha as fecha,
-        en.entrega as entrega, en.oc as oc, 
+        en.entrega as entrega, en.oc as oc, en.numero_lote as numero_lote,
           en.recibe_de as recibe_de, en.ubicacion as ubicacion, en.ad as ad
 from inventario i
 JOIN material m on m.id_inventario = i.id
 JOIN movimientos mo on mo.id_inventario = i.id
 JOIN stock s on s.id_inventario = i.id
-JOIN entrada_ad en on en.idm = mo.id_inventario;
+JOIN entrada_ad en on en.idm = mo.id;
 
 CREATE VIEW vw_inventario as 
 SELECT i.id AS id,i.descripcion AS descripcion, s.cantidad as cantidad, i.tipo as tipo,
@@ -150,12 +177,36 @@ VALUES (last_insert_rowid(), new.autoriza, new.entrega, new.recibe, new.destino)
 END;
 -- TODO: Crear salidas por orden de compra
 
--- CREATE VIEW vw_salidas_por_oc as 
--- Select ad.oc mo.fecha from entradas_ad LEFT JOIN movimientos mo on mo.id = ad.idm;
--- CREATE TRIGGER tr_vw_s_oc 
--- INSTEAD OF INSERT ON  vw_salidas_por_oc
--- BEGIN
--- END;
+
+CREATE TRIGGER tr_vw_s_oc 
+AFTER INSERT ON salida_por_oc
+BEGIN
+  INSERT INTO movimientos(id_inventario, cantidad, tipo, fecha)
+  SELECT 
+  mo.id_inventario,
+  SUM(mo.cantidad),
+  'salida',
+  COALESCE(NULLIF(TRIM(NEW.fecha), ''), date('now')) 
+  FROM movimientos mo
+  JOIN entrada_ad ad on ad.idm = mo.id 
+  WHERE ad.oc = new.oc AND mo.tipo = 'entrada'
+  GROUP BY mo.id_inventario;
+END;
+
+CREATE TRIGGER tr_vw_s_lote
+AFTER INSERT ON salida_por_lote
+BEGIN
+  INSERT INTO movimientos(id_inventario, cantidad, tipo, fecha)
+  SELECT
+    mo.id_inventario,
+    SUM(mo.cantidad),
+    'salida',
+    COALESCE(NULLIF(TRIM(NEW.fecha), ''), date('now'))
+  FROM movimientos mo
+  JOIN entrada_ad ad ON ad.idm = mo.id
+  WHERE ad.numero_lote = NEW.numero_lote AND mo.tipo = 'entrada'
+  GROUP BY mo.id_inventario;
+END;
 
 
 CREATE TRIGGER tr_vw_he
@@ -167,13 +218,17 @@ BEGIN
   VALUES (last_insert_rowid(), new.estado, new.probado);
   INSERT INTO movimientos(id_inventario, cantidad, tipo, fecha)
   VALUES(last_insert_rowid(), new.cantidad, new.tipo_de_movimiento, COALESCE(NULLIF(TRIM(NEW.fecha), ''), date('now')));
-  INSERT INTO entrada_ad(idm, entrega, oc, recibe_de, ubicacion, ad)
-  VALUES(last_insert_rowid(), new.entrega, new.oc, new.recibe_de, new.ubicacion, new.ad);
+  INSERT INTO entrada_ad(idm, numero_lote, entrega, oc, recibe_de, ubicacion, ad)
+  VALUES(last_insert_rowid(), new.numero_lote, new.entrega, new.oc, new.recibe_de, new.ubicacion, new.ad);
 END;
 
 CREATE TRIGGER tr_en_ad
 BEFORE INSERT ON entrada_ad
 BEGIN
+INSERT INTO lote_entrada(numero_lote)
+  SELECT new.numero_lote
+  WHERE new.numero_lote IS NOT NULL
+  ON CONFLICT(numero_lote) DO NOTHING;
 INSERT INTO orden_de_compra(oc)
   VALUES(new.oc)
   ON CONFLICT(oc) DO NOTHING;
@@ -188,8 +243,8 @@ BEGIN
   VALUES (last_insert_rowid(), new.unidad, new.tipo_de_material);
   INSERT INTO movimientos(id_inventario, cantidad, tipo, fecha)
   VALUES(last_insert_rowid(), new.cantidad, new.tipo_de_movimiento, COALESCE(NULLIF(TRIM(NEW.fecha), ''), date('now')));
-  INSERT INTO entrada_ad(idm, entrega, oc, recibe_de, ubicacion, ad)
-  VALUES(last_insert_rowid(), new.entrega, new.oc, new.recibe_de, new.ubicacion, new.ad);
+  INSERT INTO entrada_ad(idm, numero_lote, entrega, oc, recibe_de, ubicacion, ad)
+  VALUES(last_insert_rowid(), new.numero_lote, new.entrega, new.oc, new.recibe_de, new.ubicacion, new.ad);
 END;
 
 CREATE TRIGGER stock_entrada
@@ -208,15 +263,3 @@ BEGIN
   UPDATE stock SET cantidad = cantidad - NEW.cantidad
   WHERE id_inventario = NEW.id_inventario;
 END;
-
-
--- TODO: CREATE TABLE STOCK to management stock
--- CREATE VIEW stock AS 
--- SELECT i.id as id_inventario,
---   i.descripcion as descripcion,
---   COALESCE((SUM( CASE WHEN m.tipo = 'entrada' THEN m.cantidad ELSE 0 END) -
---   SUM (CASE WHEN m.tipo = 'salida' THEN m.cantidad ELSE 0 END)), 0) as cantidad
---   from inventario i
---   LEFT JOIN movimientos m on m.id_inventario = i.id
---   GROUP BY i.id, i.descripcion;
-
