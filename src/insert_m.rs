@@ -12,11 +12,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         unidad: String,
         cantidad: f64,
         tipo_de_movimiento: String,
-        entrega: String,
-        oc: f64,
-        recibe_de: String,
+        numero_lote: i64,
         ubicacion: String,
-        ad: String
+        estado: String
     });
     create_response!(VwMaterialDate {
         descripcion: String,
@@ -25,12 +23,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         unidad: String,
         cantidad: f64,
         tipo_de_movimiento: String,
-        entrega: String,
-        oc: String,
-        recibe_de: String,
+        numero_lote: i64,
         ubicacion: String,
         fecha: String,
-        ad: String
+        estado: String
     });
     create_response!(OrdenC {
         oc: String,
@@ -45,7 +41,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         cantidad: String,
         tipo_de_movimiento: String,
         entrega: String,
-        oc: String,
+        numero_lote: i64,
         se_recibe_de: String,
         ubicacion: String,
         ad: String
@@ -59,35 +55,36 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let rows = VwMaterial::open_file("./prueba.csv", ',', false)?;
     let query = "INSERT INTO vw_material(descripcion, 
-        codigo, tipo_de_material, unidad, 
-        cantidad, tipo_de_movimiento,entrega, oc, recibe_de, ubicacion, ad, fecha)
-        Values (:descripcion, :codigo, :tipo_de_material, :unidad,:cantidad,:tipo_de_movimiento,
-        :entrega, :oc, :recibe_de,:ubicacion,:ad, '')";
+        codigo, tipo, tipo_de_material, unidad, cantidad, tipo_de_movimiento,
+        numero_lote, ubicacion, estado)
+        Values (:descripcion, :codigo, 'material', :tipo_de_material, :unidad,
+        :cantidad, :tipo_de_movimiento, :numero_lote, :ubicacion, :estado)";
     for n in rows {
         con.execute(
             query,
             params_de! {&n,descripcion,codigo,tipo_de_material,unidad,cantidad,
-            tipo_de_movimiento,entrega,oc,recibe_de,ubicacion,ad},
+            tipo_de_movimiento,numero_lote,ubicacion,estado},
         )?;
     }
 
     let query = "INSERT INTO vw_material(descripcion, 
-        codigo, tipo_de_material, unidad, 
-        cantidad, tipo_de_movimiento,entrega, oc, recibe_de, ubicacion, fecha, ad)
-        Values (:descripcion, :codigo, :tipo_de_material, :unidad,:cantidad,:tipo_de_movimiento,
-        :entrega, :oc, :recibe_de,:ubicacion, :fecha,:ad)";
+        codigo, tipo, tipo_de_material, unidad, cantidad, tipo_de_movimiento,
+        numero_lote, ubicacion, fecha, estado)
+        Values (:descripcion, :codigo, 'material', :tipo_de_material, :unidad,
+        :cantidad, :tipo_de_movimiento, :numero_lote, :ubicacion, :fecha, :estado)";
     let new_rows = VwMaterialDate::open_file("./values_with_date.csv", ',', false)?;
     for row in new_rows {
         con.execute(
             query,
             params_de! {&row,descripcion,codigo,tipo_de_material,unidad,cantidad,
-            tipo_de_movimiento,entrega,oc,recibe_de,ubicacion,fecha,ad},
+            tipo_de_movimiento,numero_lote,ubicacion,fecha,estado},
         )?;
     }
 
     let ocs = OrdenC::open_file("./proyectos_oc.csv", ',', false)?;
-    let query = " UPDATE orden_de_compra SET proyecto_asignado = :proyecto_asignado
-    where oc = :oc";
+    let query = "INSERT INTO orden_de_compra (oc, proyecto_asignado)
+    VALUES (:oc, :proyecto_asignado)
+    ON CONFLICT(oc) DO UPDATE SET proyecto_asignado = excluded.proyecto_asignado";
     for oc in ocs {
         con.execute(query, params_de!(&oc, oc, proyecto_asignado))?;
     }

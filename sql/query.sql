@@ -10,7 +10,7 @@ WHERE vi.cantidad = 0;
 -- -- si se requieren crear tabla, orden de compra
 -- CREATE TABLE orden_de_compra(
 --     id integer PRIMARY KEY,
---     proveedor text not null,
+--     proveedor text,
 --     proyecto_asignado text not null,
 -- );
 
@@ -29,9 +29,10 @@ WHERE vi.cantidad = 0;
 
 -- Consulta relevantes
 
-SELECT i.descripcion as descripcion, ad.oc from inventario i 
+SELECT i.descripcion as descripcion, l.oc from inventario i
 LEFT JOIN movimientos mo on i.id = mo.id_inventario
-LEFT JOIN entrada_ad ad on ad.idm = mo.id;
+LEFT JOIN entrada_ad ad on ad.idm = mo.id
+LEFT JOIN lotes l on l.numero_lote = ad.numero_lote;
 
 -- Registros de entradas  de este ultimo mes
 SELECT i.descripcion as descripcion , i.tipo as tipo, m.cantidad as cantidad, 
@@ -64,21 +65,25 @@ LEFT JOIN stock s on s.id_inventario = i.id
 LEFT JOIN material m on m.id_inventario = i.id
 WHERE s.cantidad > 0 ORDER BY s.cantidad i.descripcion  LIMIT 10;
 -- Obtener los proyectos con mas salida este mes
-SELECT oc.proyecto_asignado, COUNT(*) as cantidad_salidas from movimientos mo 
-left join entrada_ad ad on ad.idm = mo.id 
-LEFT JOIN orden_de_compra oc on ad.oc = oc.oc
-GROUP BY  oc.proyecto_asignado 
+SELECT de.destino_asignado AS proyecto_asignado, COUNT(*) as cantidad_salidas
+FROM movimientos mo
+JOIN vw_destino_entrada de ON de.idm = mo.id
+WHERE de.tipo_destino_asignado = 'proyecto'
+GROUP BY de.destino_asignado
 Order by cantidad_salidas
 limit 3;
 
 -- seleccionar por orden de compra
 
-SELECT i.descripcion, s.cantidad, m.unidad, oc.oc, oc.proyecto_asignado from inventario i
+SELECT i.descripcion, s.cantidad, m.unidad, oc.oc, oc.proyecto_asignado,
+       de.destino_asignado, de.tipo_destino_asignado from inventario i
 LEFT JOIN stock s on s.id_inventario = i.id
 LEFT JOIN material m on m.id_inventario = i.id
 LEFT JOIN movimientos mo on mo.id_inventario = i.id 
 LEFT JOIN entrada_ad ad on mo.id = ad.idm
-LEFT JOIN orden_de_compra oc on oc.oc = ad.oc
+LEFT JOIN lotes l on l.numero_lote = ad.numero_lote
+LEFT JOIN orden_de_compra oc on oc.oc = l.oc
+LEFT JOIN vw_destino_entrada de on de.idm = ad.idm
 WHERE oc.oc = -2;
 
 
@@ -102,8 +107,14 @@ SELECT
   CASE WHEN mo.tipo = 'salida' THEN mo.cantidad ELSE 0 END AS cantidad_retirada_en_movimiento,
   COALESCE(salidas.total_retirado, 0) AS total_retirado_articulo,
   s.cantidad AS stock_actual_articulo,
-  ea.oc AS orden_compra_de_entrada,
+  lote.oc AS orden_compra_de_entrada,
+  ea.numero_lote AS lote_de_entrada,
+  lote.entrega AS entregado_por_lote,
+  lote.recibe_de AS recibido_de_lote,
+  oc.proveedor AS proveedor_orden_compra,
   oc.proyecto_asignado AS proyecto_asignado_orden_compra,
+  de.destino_asignado,
+  de.tipo_destino_asignado,
   sa.autoriza AS autorizado_por,
   sa.entrega AS entregado_por,
   sa.recibe AS recibido_por,
@@ -112,7 +123,9 @@ FROM movimientos mo
 JOIN inventario i ON i.id = mo.id_inventario
 LEFT JOIN stock s ON s.id_inventario = i.id
 LEFT JOIN entrada_ad ea ON ea.idm = mo.id
-LEFT JOIN orden_de_compra oc ON oc.oc = ea.oc
+LEFT JOIN lotes lote ON lote.numero_lote = ea.numero_lote
+LEFT JOIN orden_de_compra oc ON oc.oc = lote.oc
+LEFT JOIN vw_destino_entrada de ON de.idm = ea.idm
 LEFT JOIN salida_ad sa ON sa.idm = mo.id
 LEFT JOIN (
   SELECT id_inventario, SUM(cantidad) AS total_retirado

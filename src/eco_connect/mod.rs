@@ -141,11 +141,11 @@ macro_rules! create_response {
                 Ok(list_input)
             }
             // pub fn insert(&self, conn: &Connection) -> rusqlite::Result<usize>{
-            //     let query = "INSERT INTO vw_material(descripcion,
-            //             codigo, tipo_de_material, unidad,
-            //             cantidad, tipo_de_movimiento,entrega, oc, recibe_de, ubicacion, ad)
-            //             Values (:descripcion, :codigo, :tipo_de_material, :unidad,:cantidad,:tipo_de_movimiento,
-            //             :entrega, :oc, :recibe_de,:ubicacion, :ad)";
+            //     let query = "INSERT INTO vw_material(descripcion, codigo, tipo,
+            //             tipo_de_material, unidad, cantidad, tipo_de_movimiento,
+            //             numero_lote, ubicacion)
+            //             Values (:descripcion, :codigo, 'material', :tipo_de_material,
+            //             :unidad, :cantidad, :tipo_de_movimiento, :numero_lote, :ubicacion)";
             //     conn.execute(query, params_de!(self,$(field),*))
             //     }
             //
