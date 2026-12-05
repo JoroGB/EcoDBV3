@@ -12,8 +12,12 @@ rusqlite = { version = "0.43.0", features = ["bundled"] }
 
 [[bin]]
 name = "material"
-path = "./src/insert_m.rs"
+path = "./src/bin/insert_m.rs"
 
 [[bin]]
 name = "registros"
-path = "./src/get_registros.rs"
+path = "./src/bin/get_registros.rs"
+
+[[bin]]
+name = "insert"
+path = "./src/bin/insert.rs"

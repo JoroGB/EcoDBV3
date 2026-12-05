@@ -1,0 +1,11 @@
+{
+    "sqltools.connections": [
+        {
+            "previewLimit": 50,
+            "driver": "SQLite",
+            "name": "testing",
+            "database": "testing.db"
+        }
+    ],
+    "sqltools.useNodeRuntime": true
+}

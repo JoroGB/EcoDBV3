@@ -9,7 +9,7 @@ codigo text NOT NULL
 
 CREATE TABLE movimientos(
 id integer PRIMARY KEY AUTOINCREMENT,
-id_inventario integer NOT NULL, 
+id_inventario integer NOT NULL,
 cantidad integer NOT NULL,
 tipo text NOT NULL CHECK (tipo in ('entrada','salida')),
 fecha text NOT NULL DEFAULT(date('now')),
@@ -206,18 +206,18 @@ SELECT m.id as id_movimiento, m.id_inventario as id_inventario,
        m.id_salida_por_oc as id_salida_por_oc,
        m.id_salida_por_lote as id_salida_por_lote,
        s.autoriza as autoriza, s.entrega as entrega, s.recibe as recibe, s.destino as destino
-  from movimientos m 
+  from movimientos m
  LEFT JOIN salida_ad s on s.idm = m.id
  WHERE m.tipo = 'salida';
 
 CREATE VIEW vw_herramienta AS
-SELECT i.descripcion as descripcion, i.codigo as codigo, i.tipo as tipo, 
+SELECT i.descripcion as descripcion, i.codigo as codigo, i.tipo as tipo,
       h.estado as estado, h.probado as probado,
       s.cantidad as cantidad,
       mo.tipo as tipo_de_movimiento, mo.fecha as fecha ,
       en.numero_lote as numero_lote,
       en.ubicacion as ubicacion, en.ad as ad
-FROM inventario i 
+FROM inventario i
 JOIN herramienta h on h.id_inventario = i.id
 JOIN movimientos mo on mo.id_inventario = i.id
 JOIN stock s on s.id_inventario = i.id
@@ -225,7 +225,7 @@ JOIN entrada_ad en on en.idm = mo.id AND mo.tipo = 'entrada';
 
 CREATE VIEW vw_material AS
 SELECT  mo.id as id_movimiento,
-        i.descripcion as descripcion, i.codigo as codigo, i.tipo as tipo,
+        i.descripcion as descripcion, i.codigo as codigo,
         m.tipo_de_material as tipo_de_material, m.estado as estado, m.unidad as unidad,
         s.cantidad as cantidad,
         mo.tipo as tipo_de_movimiento, mo.fecha as fecha,
@@ -236,11 +236,11 @@ JOIN movimientos mo on mo.id_inventario = i.id
 JOIN stock s on s.id_inventario = i.id
 JOIN entrada_ad en on en.idm = mo.id AND mo.tipo = 'entrada';
 
-CREATE VIEW vw_inventario as 
+CREATE VIEW vw_inventario as
 SELECT i.id AS id,i.descripcion AS descripcion, s.cantidad as cantidad, i.tipo as tipo,
        m.unidad AS unidad, m.tipo_de_material as tipo_de_material,
        h.estado AS estado, h.probado AS probado
-from inventario i 
+from inventario i
   LEFT JOIN material m ON m.id_inventario = i.id
   LEFT JOIN herramienta h ON h.id_inventario = i.id
   LEFT JOIN stock s ON s.id_inventario = i.id;
@@ -255,27 +255,35 @@ END;
 INSERT INTO movimientos(id_inventario, cantidad, tipo)
   VALUES (new.id_inventario, new.cantidad, new.tipo_de_movimiento);
 
-INSERT INTO salida_ad(idm, autoriza, entrega, recibe, destino) 
+INSERT INTO salida_ad(idm, autoriza, entrega, recibe, destino)
 VALUES (last_insert_rowid(), new.autoriza, new.entrega, new.recibe, new.destino);
 END;
 
-CREATE TRIGGER tr_vw_s_oc 
+CREATE TRIGGER tr_vw_s_oc
 AFTER INSERT ON salida_por_oc
+--entrada = movimientos con entrada_ad y lotes where lote.oc = lote_a_insertar y entrada.tipo es 'entrada' y entrada.candidad sea mayor que
+--salida = movimientos = entrada where tipo  = salida
 BEGIN
   INSERT INTO movimientos(
     id_inventario, cantidad, tipo, fecha, idm_entrada_origen, id_salida_por_oc
   )
-  SELECT 
+  SELECT
+    -- id
     entrada.id_inventario,
+    --cantidad
     entrada.cantidad - COALESCE((
       SELECT SUM(salida.cantidad)
       FROM movimientos salida
       WHERE salida.idm_entrada_origen = entrada.id
         AND salida.tipo = 'salida'
     ), 0),
+    --tipo
     'salida',
+    --fecha
     COALESCE(NULLIF(TRIM(NEW.fecha), ''), date('now')),
+    --idm_entrada_origen
     entrada.id,
+    --id_salida_por_oc
     NEW.id
   FROM movimientos entrada
   JOIN entrada_ad ad ON ad.idm = entrada.id
@@ -386,7 +394,7 @@ BEGIN
   END;
 
   INSERT INTO inventario(descripcion, codigo, tipo)
-  VALUES (new.descripcion, new.codigo, new.tipo);
+  VALUES (new.descripcion, new.codigo, "material");
   INSERT INTO material(id_inventario, unidad, tipo_de_material, estado)
   VALUES (last_insert_rowid(), new.unidad, new.tipo_de_material, new.estado);
   INSERT INTO movimientos(id_inventario, cantidad, tipo, fecha)

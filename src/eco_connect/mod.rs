@@ -1,5 +1,4 @@
 // que funciones necesitamos?
-pub mod eco_tables;
 use rusqlite::params_from_iter;
 
 /// Consulta las el nombre de las tablas existenten en la base de datos
@@ -44,8 +43,8 @@ pub enum WhareHauseValues {
 // }
 //
 
-/// los placeholders van con '?' seguido con un numero entero positivo por cada uno, '?1','?2',
-/// los valores de los placeholders se conlocan en los parametros, a la hora de ingresar la query
+// los placeholders van con '?' seguido con un numero entero positivo por cada uno, '?1','?2',
+// los valores de los placeholders se conlocan en los parametros, a la hora de ingresar la query
 pub fn insert_and_execute(
     mut con: rusqlite::Connection,
     query: &str,
